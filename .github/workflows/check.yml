@@ -54,6 +54,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Cache ESP-IDF install
+        uses: actions/cache@0057852bfaa89e2e3b4b3305b7a8e1fbd4b38fbc # v4
+        with:
+          path: ~/esp-idf
+          key: esp-idf-${{ runner.os }}-v6.1.1-esp32c6-${{ hashFiles('scripts/ci/install-idf.sh') }}
       - name: Install tools
         run: sudo apt-get update && sudo apt-get install -y clang-format cppcheck clang-tidy
       - name: Install ESP-IDF (lint reconfigure needs sdkconfig.h)
@@ -71,6 +76,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Cache ESP-IDF install
+        uses: actions/cache@0057852bfaa89e2e3b4b3305b7a8e1fbd4b38fbc # v4
+        with:
+          path: ~/esp-idf
+          key: esp-idf-${{ runner.os }}-v6.1.1-esp32c6-${{ hashFiles('scripts/ci/install-idf.sh') }}
       - name: Install ESP-IDF v6.1.1
         run: ./scripts/ci/install-idf.sh
       - name: Assert credential-free build
