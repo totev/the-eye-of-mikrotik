@@ -10,6 +10,14 @@ Live data comes from a persistent RouterOS **binary API-SSL stream**
 
 *Simulator screenshot with synthetic data — not a photo of hardware and not live router data. See [docs/installation.md](docs/installation.md#desktop-simulator-no-hardware) to reproduce it.*
 
+<img src="docs/images/photo.jpg" alt="Eye of MikroTik hardware" width="480">
+
+*Hardware photo, supplied by the project author.*
+
+<video src="https://github.com/totev/the-eye-of-mikrotik/releases/download/v0.1.0/demo.webm" poster="docs/images/demo-poster.jpg" controls width="480"></video>
+
+*Demo video (25 s, 720p, [download](https://github.com/totev/the-eye-of-mikrotik/releases/download/v0.1.0/demo.webm)): usage and display in operation. Hosted as a Release asset, not tracked in Git; compressed from the original 1080p60 recording.*
+
 > **Status — unverified.** No hardware test results are included in
 > this documentation set. The pinout, defaults, and commands below
 > were checked against the source in this repository only. Treat
