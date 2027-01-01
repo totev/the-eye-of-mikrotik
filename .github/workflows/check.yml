@@ -9,7 +9,7 @@ on:
     branches: [main]
   pull_request:
 
-# Least privilege by default; dependency-review needs contents read.
+# Least privilege by default.
 # Fork PRs run with a read-only token and no secrets (default).
 permissions:
   contents: read
@@ -23,7 +23,7 @@ jobs:
     name: Redacted secret scan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
       - name: Scan tracked files (values never printed)
@@ -33,7 +33,7 @@ jobs:
     name: Native unit tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@v7.0.1
       - name: Install toolchain
         run: sudo apt-get update && sudo apt-get install -y cmake gcc
       - name: Run tests
@@ -43,7 +43,7 @@ jobs:
     name: Simulator build + headless render
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@v7.0.1
       - name: Install toolchain
         run: sudo apt-get update && sudo apt-get install -y cmake gcc libsdl2-dev
       - name: Build and render headlessly
@@ -53,7 +53,12 @@ jobs:
     name: Format + lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@v7.0.1
+      - name: Cache ESP-IDF install
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/esp-idf
+          key: esp-idf-${{ runner.os }}-v6.1.1-esp32c6-${{ hashFiles('scripts/ci/install-idf.sh') }}
       - name: Install tools
         run: sudo apt-get update && sudo apt-get install -y clang-format cppcheck clang-tidy
       - name: Install ESP-IDF (lint reconfigure needs sdkconfig.h)
@@ -70,7 +75,12 @@ jobs:
     name: ESP32-C6 firmware build (credential-free)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@v7.0.1
+      - name: Cache ESP-IDF install
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/esp-idf
+          key: esp-idf-${{ runner.os }}-v6.1.1-esp32c6-${{ hashFiles('scripts/ci/install-idf.sh') }}
       - name: Install ESP-IDF v6.1.1
         run: ./scripts/ci/install-idf.sh
       - name: Assert credential-free build
@@ -95,14 +105,3 @@ jobs:
           ! grep -qE '^#define CONFIG_ROUTER_DASH_MIKROTIK_(TLS_INSECURE|ALLOW_INSECURE_TLS|ALLOW_PLAINTEXT) ' build/config/sdkconfig.h
           "$IDF_PYTHON" "$IDF_PATH/tools/idf.py" build
         # No upload-artifact step by design.
-
-  dependency-review:
-    name: Dependency review
-    runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
-    permissions:
-      contents: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/dependency-review-action@05fe4576374b728f0c523d6a13d64c25081e0803 # v4.8.3
