@@ -67,7 +67,13 @@ jobs:
         # Activation does not persist across steps, so source it in
         # this same shell and pin the target before invoking lint.
         run: |
-          . "$IDF_ACTIVATE" >/dev/null 2>&1
+          set +e; . "$IDF_ACTIVATE" >/tmp/idf-export.log 2>&1; rc=$?; set -e
+          if [[ $rc -ne 0 ]]; then
+            echo "export.sh failed (exit $rc), reinstalling and retrying" >&2; cat /tmp/idf-export.log >&2
+            "$IDF_PATH/install.sh" esp32c6
+            set +e; . "$IDF_ACTIVATE" >/tmp/idf-export.log 2>&1; rc=$?; set -e
+            [[ $rc -eq 0 ]] || { cat /tmp/idf-export.log >&2; exit $rc; }
+          fi
           export IDF_TARGET=esp32c6
           make lint
 
@@ -89,7 +95,13 @@ jobs:
         # Makefile's build target does not forward IDF_TARGET; set it
         # explicitly, then build via the same IDF invocation.
         run: |
-          . "$IDF_ACTIVATE" >/dev/null 2>&1
+          set +e; . "$IDF_ACTIVATE" >/tmp/idf-export.log 2>&1; rc=$?; set -e
+          if [[ $rc -ne 0 ]]; then
+            echo "export.sh failed (exit $rc), reinstalling and retrying" >&2; cat /tmp/idf-export.log >&2
+            "$IDF_PATH/install.sh" esp32c6
+            set +e; . "$IDF_ACTIVATE" >/tmp/idf-export.log 2>&1; rc=$?; set -e
+            [[ $rc -eq 0 ]] || { cat /tmp/idf-export.log >&2; exit $rc; }
+          fi
           IDF_PYTHON=$(command -v python)
           "$IDF_PYTHON" "$IDF_PATH/tools/idf.py" set-target esp32c6
           # set-target writes a root sdkconfig, so the guard (which
