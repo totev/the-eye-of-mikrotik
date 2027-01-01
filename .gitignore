@@ -1,0 +1,41 @@
+# Build outputs
+/build-lint/
+build/
+**/build/
+managed_components/
+*.bin
+*.elf
+*.hex
+*.map
+
+# ESP-IDF local config (may contain Wi-Fi credentials) — defaults stay tracked
+sdkconfig
+sdkconfig.old
+sdkconfig.bak
+sdkconfig.bak-*
+
+# Local editor / tool config
+.vscode/settings.local.json
+*.local.toml
+.cache/
+.DS_Store
+
+# Internal planning doc — never publish
+OPEN_SOURCE_PLAN.md
+
+# Private credentials / certs / keys (tracked public examples stay, see negations below)
+**/*.key
+**/*.pem
+**/*.crt
+**/*.cer
+**/*.p12
+**/*.pfx
+**/*.der
+**/*.bak
+*~
+!certs/mikrotik_api_ca.pem
+!certs/eye-api.crt
+
+# Local envs / scratch
+.eim-venv-test/
+tutorial-env/

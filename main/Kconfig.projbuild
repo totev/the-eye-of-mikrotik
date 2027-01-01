@@ -1,0 +1,363 @@
+menu "Router Dash"
+
+    menu "Hardware"
+
+        config ROUTER_DASH_PIN_LCD_RST
+            int "LCD reset GPIO"
+            default 17
+            range 0 30
+            help
+                GPIO for the GC9A01 reset pin.
+
+        config ROUTER_DASH_PIN_LCD_CS
+            int "LCD chip-select GPIO"
+            default 15
+            range 0 30
+
+        config ROUTER_DASH_PIN_LCD_DC
+            int "LCD data/command GPIO"
+            default 16
+            range 0 30
+
+        config ROUTER_DASH_PIN_LCD_SDA
+            int "LCD SPI MOSI GPIO"
+            default 7
+            range 0 30
+
+        config ROUTER_DASH_PIN_LCD_SCL
+            int "LCD SPI clock GPIO"
+            default 6
+            range 0 30
+
+        config ROUTER_DASH_SPI_PCLK_HZ
+            int "LCD SPI clock (Hz)"
+            default 40000000
+            range 1000000 80000000
+            help
+                SPI clock for the GC9A01 panel.
+
+        config ROUTER_DASH_LCD_H_RES
+            int "LCD width (px)"
+            default 240
+            range 1 1024
+
+        config ROUTER_DASH_LCD_V_RES
+            int "LCD height (px)"
+            default 240
+            range 1 1024
+
+        config ROUTER_DASH_LCD_MIRROR_X
+            bool "Mirror panel horizontally"
+            default y
+
+        config ROUTER_DASH_LCD_MIRROR_Y
+            bool "Mirror panel vertically"
+            default n
+
+        config ROUTER_DASH_LCD_SWAP_XY
+            bool "Swap panel X/Y"
+            default n
+
+        config ROUTER_DASH_LCD_COLOR_INVERT
+            bool "Invert panel colours"
+            default y
+
+        config ROUTER_DASH_HW_SMOKE_TEST
+            bool "Display colour-cycle smoke test"
+            default n
+            help
+                Cycle red/green/blue/black fills and a quadrant
+                pattern instead of rendering the dashboard.
+
+        config ROUTER_DASH_COLOR_TEST
+            bool "Colour diagnostic rectangles"
+            default n
+            help
+                Draw four opaque solid rectangles instead of
+                the dashboard.
+
+        config ROUTER_DASH_HW_SMOKE_TEST_DELAY_MS
+            int "Smoke test delay (ms)"
+            default 4000
+            range 100 60000
+
+        config ROUTER_DASH_HW_SMOKE_TEST_CYCLES
+            int "Smoke test cycles"
+            default 3
+            range 1 100
+
+        config ROUTER_DASH_LVGL_BUFFER_LINES
+            int "LVGL draw buffer height (lines)"
+            default 50
+            range 1 240
+            help
+                Height of each double-buffered line buffer used
+                by esp_lvgl_port.
+
+        config ROUTER_DASH_LVGL_TICK_PERIOD_MS
+            int "LVGL tick period (ms)"
+            default 2
+            range 1 20
+
+        config ROUTER_DASH_LVGL_MAX_SLEEP_MS
+            int "Max LVGL task sleep (ms)"
+            default 10
+            range 1 100
+
+        config ROUTER_DASH_UI_UPDATE_PERIOD_MS
+            int "Dashboard update period (ms)"
+            default 1000
+            range 100 60000
+
+        config ROUTER_DASH_UI_TASK_STACK_SIZE
+            int "UI task stack size"
+            default 8192
+            range 4096 32768
+
+        config ROUTER_DASH_UI_TASK_PRIORITY
+            int "UI task priority"
+            default 5
+            range 1 24
+
+        config ROUTER_DASH_WIFI_TASK_PRIORITY
+            int "WiFi task priority"
+            default 4
+            range 1 24
+
+        config ROUTER_DASH_HEAP_MONITOR_ENABLE
+            bool "Enable heap monitor task"
+            default y
+
+        config ROUTER_DASH_HEAP_MONITOR_PERIOD_MS
+            int "Heap monitor period (ms)"
+            default 5000
+            range 1000 60000
+
+        config ROUTER_DASH_HEAP_MONITOR_TASK_STACK_SIZE
+            int "Heap monitor task stack size"
+            default 4096
+            range 2048 16384
+
+        config ROUTER_DASH_HEAP_MONITOR_TASK_PRIORITY
+            int "Heap monitor task priority"
+            default 4
+            range 1 24
+
+    endmenu # Hardware
+
+    menu "WiFi"
+
+        config ROUTER_DASH_WIFI_SSID
+            string "WiFi SSID"
+            default ""
+            help
+                SSID of the access point to connect to.
+                Leave empty to disable WiFi (device runs with mock data).
+
+        config ROUTER_DASH_WIFI_PASSWORD
+            string "WiFi Password"
+            default ""
+            help
+                WPA2 passphrase for the access point.
+                Leave empty for open networks.
+
+        config ROUTER_DASH_WIFI_RECONNECT_BASE_DELAY_MS
+            int "Reconnect base delay (ms)"
+            default 1000
+            help
+                Initial backoff delay before the first reconnect attempt.
+
+        config ROUTER_DASH_WIFI_RECONNECT_MAX_DELAY_MS
+            int "Reconnect max delay (ms)"
+            default 30000
+            help
+                Maximum backoff delay between reconnect attempts.
+
+        config ROUTER_DASH_WIFI_STATUS_REFRESH_MS
+            int "WiFi status screen refresh period (ms)"
+            default 100
+            range 50 1000
+            help
+                UI refresh interval while showing the WiFi status screen.
+
+        config ROUTER_DASH_WIFI_SUCCESS_SCREEN_MS
+            int "WiFi success summary duration (ms)"
+            default 2000
+            range 0 10000
+            help
+                Time to show SSID/RSSI/IP summary before dashboard launch.
+
+    endmenu # WiFi
+
+    menu "Dashboard"
+
+        config ROUTER_DASH_MAX_DOWNLOAD_BPS
+            int "Max download speed for arc scaling (bps)"
+            default 250000000
+            range 1000000 10000000000
+            help
+                Maximum expected download bandwidth used to map RX arc fill.
+
+        config ROUTER_DASH_MAX_UPLOAD_BPS
+            int "Max upload speed for arc scaling (bps)"
+            default 50000000
+            range 1000000 10000000000
+            help
+                Maximum expected upload bandwidth used to map TX arc fill.
+
+        config ROUTER_DASH_DOWNLOAD_COLOR_R
+            int "Download color red (0-255)"
+            default 126
+            range 0 255
+            help
+                Red channel for download (RX) arc and labels.
+
+        config ROUTER_DASH_DOWNLOAD_COLOR_G
+            int "Download color green (0-255)"
+            default 232
+            range 0 255
+            help
+                Green channel for download (RX) arc and labels.
+
+        config ROUTER_DASH_DOWNLOAD_COLOR_B
+            int "Download color blue (0-255)"
+            default 232
+            range 0 255
+            help
+                Blue channel for download (RX) arc and labels.
+
+        config ROUTER_DASH_UPLOAD_COLOR_R
+            int "Upload color red (0-255)"
+            default 217
+            range 0 255
+            help
+                Red channel for upload (TX) arc and labels.
+
+        config ROUTER_DASH_UPLOAD_COLOR_G
+            int "Upload color green (0-255)"
+            default 179
+            range 0 255
+            help
+                Green channel for upload (TX) arc and labels.
+
+        config ROUTER_DASH_UPLOAD_COLOR_B
+            int "Upload color blue (0-255)"
+            default 255
+            range 0 255
+            help
+                Blue channel for upload (TX) arc and labels.
+
+        config ROUTER_DASH_UI_USE_ROBOTO_VALUE_FONT
+            bool "Use Roboto for large value labels"
+            default y
+            help
+                Use the converted Roboto 36 font for RX/TX values;
+                clear to fall back to built-in Montserrat.
+
+    endmenu # Dashboard
+
+    menu "MikroTik"
+
+        config ROUTER_DASH_MIKROTIK_HOST
+            string "Router host or IP"
+            default ""
+            help
+                MikroTik router hostname or IP address without scheme.
+                Example: 192.168.88.1
+
+        config ROUTER_DASH_MIKROTIK_USERNAME
+            string "Router username"
+            default ""
+            help
+                RouterOS username used for API login. Use a dedicated
+                least-privilege user (read + rest-api + api only).
+
+        config ROUTER_DASH_MIKROTIK_PASSWORD
+            string "Router password"
+            default ""
+            help
+                RouterOS password used for API login.
+
+        config ROUTER_DASH_MIKROTIK_INTERFACE
+            string "Interface to monitor"
+            default "ether1"
+            help
+                Interface name passed to /interface/monitor-traffic.
+
+        config ROUTER_DASH_MIKROTIK_TLS_INSECURE
+            bool "Allow insecure TLS (self-signed certs)"
+            default n
+            help
+                Seed the runtime insecure flag. Honored only when
+                ROUTER_DASH_MIKROTIK_ALLOW_INSECURE_TLS is also set.
+
+        config ROUTER_DASH_MIKROTIK_ALLOW_INSECURE_TLS
+            bool "Build-time gate: permit disabled TLS verification"
+            default n
+            help
+                Explicit opt-in required for any connection that skips
+                certificate verification. Without it, insecure settings
+                are rejected at runtime (fail closed, no fallback).
+
+        config ROUTER_DASH_MIKROTIK_ALLOW_PLAINTEXT
+            bool "Build-time gate: permit plaintext API on port 8728"
+            default n
+            help
+                Explicit opt-in required for port 8728. Plaintext sends
+                credentials in clear text. Without it, port 8728 is
+                rejected at runtime (fail closed, no fallback).
+
+        config ROUTER_DASH_MIKROTIK_API_PORT
+            int "API-SSL port"
+            range 1 65535
+            default 8729
+            help
+                TCP port of the RouterOS API service (8729 for
+                api-ssl, 8728 for plain API). The plain API sends
+                credentials in clear text and is not recommended.
+
+        config ROUTER_DASH_MIKROTIK_TIMEOUT_MS
+            int "Connect timeout (ms)"
+            default 10000
+            range 1000 60000
+            help
+                Timeout for establishing the API-SSL connection.
+
+        config ROUTER_DASH_MIKROTIK_RECONNECT_BASE_DELAY_MS
+            int "Reconnect base delay (ms)"
+            default 1000
+            range 100 60000
+            help
+                First delay before reconnecting after the stream ends.
+
+        config ROUTER_DASH_MIKROTIK_RECONNECT_MAX_DELAY_MS
+            int "Reconnect max delay (ms)"
+            default 10000
+            range 1000 60000
+            help
+                Maximum delay between stream reconnects.
+
+        config ROUTER_DASH_REQUIRE_MIKROTIK_BEFORE_DASHBOARD
+            bool "Require first MikroTik sample before dashboard"
+            default y
+            help
+                If enabled, the app keeps showing WiFi status until at least one
+                successful monitor-traffic sample is received.
+
+        config ROUTER_DASH_MIKROTIK_TASK_STACK_SIZE
+            int "Streaming task stack size"
+            default 16384
+            range 8192 32768
+            help
+                Stack size for the background API streaming task.
+
+        config ROUTER_DASH_MIKROTIK_TASK_PRIORITY
+            int "Streaming task priority"
+            default 4
+            range 1 24
+            help
+                FreeRTOS priority for the background API streaming task.
+
+    endmenu # MikroTik
+
+endmenu # Router Dash

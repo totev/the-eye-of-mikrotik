@@ -1,0 +1,58 @@
+name: Bug report
+description: Report a reproducible defect in the dashboard, simulator, or firmware
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include Wi-Fi or router credentials, hostnames, IP or MAC
+        addresses, serial numbers, router configuration, API tokens, or
+        unredacted serial logs. See `SECURITY.md` for vulnerabilities.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What happened, in one or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps. Describe hardware or simulator use without private identifiers.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Dashboard / UI
+        - Wi-Fi or router connection
+        - Simulator
+        - Firmware build
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Commit or version tested, target (ESP32-C6, simulator), and build method. Omit local paths and private identifiers.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted logs or screenshots (optional)
+      description: Only if identifiers are removed and the lines shown are needed to reproduce the issue.

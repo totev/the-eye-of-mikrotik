@@ -1,0 +1,108 @@
+name: check
+
+# Credential-free, artifact-free CI: no secrets are referenced, no
+# firmware/artifacts are uploaded, and `sdkconfig` (the only place
+# Wi-Fi / MikroTik credentials can live) is gitignored and never
+# present in a fresh checkout. Firmware build asserts this first.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Least privilege by default; dependency-review needs contents read.
+# Fork PRs run with a read-only token and no secrets (default).
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secret-scan:
+    name: Redacted secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Scan tracked files (values never printed)
+        run: ./scripts/ci/scan-secrets.sh
+
+  native-tests:
+    name: Native unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install toolchain
+        run: sudo apt-get update && sudo apt-get install -y cmake gcc
+      - name: Run tests
+        run: make test
+
+  sim:
+    name: Simulator build + headless render
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install toolchain
+        run: sudo apt-get update && sudo apt-get install -y cmake gcc libsdl2-dev
+      - name: Build and render headlessly
+        run: make sim-shot
+
+  lint:
+    name: Format + lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y clang-format cppcheck clang-tidy
+      - name: Install ESP-IDF (lint reconfigure needs sdkconfig.h)
+        run: ./scripts/ci/install-idf.sh
+      - name: Lint
+        # Activation does not persist across steps, so source it in
+        # this same shell and pin the target before invoking lint.
+        run: |
+          . "$IDF_ACTIVATE" >/dev/null 2>&1
+          export IDF_TARGET=esp32c6
+          make lint
+
+  firmware:
+    name: ESP32-C6 firmware build (credential-free)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install ESP-IDF v6.1.1
+        run: ./scripts/ci/install-idf.sh
+      - name: Assert credential-free build
+        run: ./scripts/ci/check-credential-free.sh
+      - name: Build for esp32c6
+        # Makefile's build target does not forward IDF_TARGET; set it
+        # explicitly, then build via the same IDF invocation.
+        run: |
+          . "$IDF_ACTIVATE" >/dev/null 2>&1
+          IDF_PYTHON=$(command -v python)
+          "$IDF_PYTHON" "$IDF_PATH/tools/idf.py" set-target esp32c6
+          # set-target writes a root sdkconfig, so the guard (which
+          # correctly rejects any root sdkconfig) cannot run again
+          # verbatim. Verify the generated header directly instead:
+          # all credentials blank, secure gates absent (off), port 8729.
+          grep -qx '#define CONFIG_ROUTER_DASH_WIFI_SSID ""' build/config/sdkconfig.h
+          grep -qx '#define CONFIG_ROUTER_DASH_WIFI_PASSWORD ""' build/config/sdkconfig.h
+          grep -qx '#define CONFIG_ROUTER_DASH_MIKROTIK_HOST ""' build/config/sdkconfig.h
+          grep -qx '#define CONFIG_ROUTER_DASH_MIKROTIK_USERNAME ""' build/config/sdkconfig.h
+          grep -qx '#define CONFIG_ROUTER_DASH_MIKROTIK_PASSWORD ""' build/config/sdkconfig.h
+          grep -qx '#define CONFIG_ROUTER_DASH_MIKROTIK_API_PORT 8729' build/config/sdkconfig.h
+          ! grep -qE '^#define CONFIG_ROUTER_DASH_MIKROTIK_(TLS_INSECURE|ALLOW_INSECURE_TLS|ALLOW_PLAINTEXT) ' build/config/sdkconfig.h
+          "$IDF_PYTHON" "$IDF_PATH/tools/idf.py" build
+        # No upload-artifact step by design.
+
+  dependency-review:
+    name: Dependency review
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/dependency-review-action@05fe4576374b728f0c523d6a13d64c25081e0803 # v4.8.3

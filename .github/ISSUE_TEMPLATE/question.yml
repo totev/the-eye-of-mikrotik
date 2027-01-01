@@ -1,0 +1,16 @@
+name: Question
+description: Ask a question about building, running, or using the project
+labels: [question]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: State what you tried and what blocked you. Do not include Wi-Fi passwords, router credentials, hostnames, IP or MAC addresses, serial numbers, or unredacted logs.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Commit or version, target (ESP32-C6, simulator), and steps already tried.

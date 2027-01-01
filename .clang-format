@@ -1,0 +1,9 @@
+---
+# Match the existing code style: 2-space indent, LLVM brace rules.
+# Generated font files (src/ui/fonts/) are excluded by scripts/format.sh.
+BasedOnStyle: LLVM
+IndentWidth: 2
+ColumnLimit: 100
+PointerAlignment: Right
+SortIncludes: false
+---

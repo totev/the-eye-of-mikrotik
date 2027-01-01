@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Eye of Mikrotik — UI prototype (240×240)</title>
+<style>
+ body{font-family:system-ui,sans-serif;background:#111;color:#eee;margin:24px}
+ h1{font-size:20px} h2{font-size:15px;margin-top:24px}
+ .row{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+ canvas{width:480px;height:480px;background:#000;border-radius:50%;border:2px solid #333}
+ .panel{background:#1c1c1c;border:1px solid #333;border-radius:8px;padding:16px;min-width:340px}
+ label{display:block;margin:10px 0 2px;font-size:13px;color:#bbb}
+ input[type=range]{width:280px} output{color:#0dd;font-weight:600}
+ button{margin:4px 4px 0 0;padding:6px 12px;border-radius:6px;border:1px solid #444;background:#222;color:#eee;cursor:pointer}
+ button.on{background:#0aa;color:#fff;border-color:#0dd}
+ .readout{font-family:ui-monospace,monospace;font-size:13px;line-height:1.7;background:#000;padding:10px;border-radius:6px;white-space:pre}
+ .note{font-size:13px;color:#bbb;max-width:760px;line-height:1.5}
+ kbd{background:#333;padding:1px 6px;border-radius:4px}
+</style></head><body>
+<h1>Eye of Mikrotik — UI prototype</h1>
+<p class="note">Canvas is the 240×240 panel drawn at 2× (480 CSS px). Toggle <b>1:1</b> to see native pixels.
+The point of this prototype: the current firmware divides arc fill by fixed maxima
+(1 Gbps down / 50 Mbps up), so a 200/20 Mbps plan never fills the ring. Test three
+layouts × two scaling modes here before touching firmware.</p>
+
+<div class="row">
+<canvas id="cv" width="480" height="480"></canvas>
+<div class="panel">
+ <h2>Layout</h2>
+ <button data-layout="split" class="on">A · Split ring (current)</button>
+ <button data-layout="bars">B · Bars + numbers</button>
+ <button data-layout="plan">C · Ring vs plan + peak hold</button>
+ <h2>Scale mode</h2>
+ <button data-mode="plan" class="on">Fixed ISP plan</button>
+ <button data-mode="auto">Floating max (window)</button>
+ <label>ISP down <output id="oDown">200</output> Mbps</label>
+ <input id="down" type="range" min="10" max="1000" step="10" value="200">
+ <label>ISP up <output id="oUp">20</output> Mbps</label>
+ <input id="up" type="range" min="1" max="200" step="1" value="20">
+ <label>Auto window <output id="oWin">60</output> s (decaying max)</label>
+ <input id="win" type="range" min="15" max="300" step="15" value="60">
+ <label>Arc width <output id="oWidth">18</output> px (at 240)</label>
+ <input id="width" type="range" min="10" max="28" step="1" value="18">
+ <label>Value font <output id="oValFont">36</output> px</label>
+ <input id="valFont" type="range" min="28" max="48" step="2" value="36">
+ <label>Small font <output id="oSmallFont">20</output> px</label>
+ <input id="smallFont" type="range" min="14" max="26" step="1" value="20">
+ <h2>Palette</h2>
+ <button data-pal="current" class="on">Current cyan/purple</button>
+ <button data-pal="soft">Soft (pale on black)</button>
+ <button data-pal="mono">Mono (white values)</button>
+ <label><input type="checkbox" id="pixel" style="width:auto"> Show 1:1 pixels (no smoothing)</label>
+ <h2>Traffic scenario</h2>
+ <button data-sc="idle" class="on">Idle</button><button data-sc="browse">Browsing</button>
+ <button data-sc="download">Download burst</button><button data-sc="upload">Upload burst</button>
+ <button data-sc="saturate">Saturate</button>
+ <button id="pause">Pause</button>
+ <h2>Live readout</h2>
+ <div class="readout" id="readout"></div>
+</div></div>
+
+<h2>How the two scale modes differ</h2>
+<p class="note"><b>Fixed ISP plan:</b> arc % = value ÷ configured plan speed. Truthful, stable,
+but the ring sits low if the plan is rarely used. <b>Floating max:</b> effective max =
+highest value seen in the window, decaying slowly (×0.995/tick) with a floor of
+10% of the plan, so the ring always uses the full circle — at the cost of the
+scale moving. Layout C shows both: ring vs plan, plus a tick at the window peak.
+Recommendation to test: <b>C + fixed plan</b> for honesty, or <b>C + auto</b> if
+you mostly want "is it busy?" at a glance.</p>
+<p class="note">References: RouterOS REST <code>POST /rest/interface/monitor-traffic</code>
+(<code>once</code> / <code>interval</code>); LVGL 9 arc widget (range 0–100,
+rotation + bg angles). Both already used by the firmware.</p>
+
+<script>
+const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+const S=480, C=240, K=2; // canvas px, panel centre, scale
+let layout='split', mode='plan', scene='idle', paused=false;
+let plan={down:200, up:20}, winSec=60, arcW=18;
+let valFont=36, smallFont=20, palette='current';
+const PALETTES={current:{down:'#00d0d0',up:'#a800ff'},soft:{down:'#7ee8e8',up:'#d9b3ff'},mono:{down:'#ffffff',up:'#ffffff'}};
+let rx=2e6, tx=1e6, peakRx=0, peakTx=0, peakAge=0;
+let hist=[]; // {t, rx, tx} for floating max
+
+function target(sc){
+  switch(sc){
+    case 'idle': return [2e6, 1e6];
+    case 'browse': return [60e6, 8e6];
+    case 'download': return [Math.min(plan.down,190)*1e6, 4e6];
+    case 'upload': return [12e6, Math.min(plan.up,19)*1e6];
+    case 'saturate': return [plan.down*1e6, plan.up*1e6];
+  }
+}
+function step(){
+  const [tr,tu]=target(scene);
+  const jitter=()=>1+(Math.random()-0.5)*0.35;
+  rx += (tr*jitter()-rx)*0.25; tx += (tu*jitter()-tx)*0.25;
+  rx=Math.max(0,rx); tx=Math.max(0,tx);
+  peakRx=Math.max(peakRx*0.995, rx); peakTx=Math.max(peakTx*0.995, tx);
+  hist.push({t:Date.now()/1000, rx, tx});
+  while(hist.length && hist[0].t < Date.now()/1000-winSec) hist.shift();
+}
+function effMax(planMbps){
+  if(mode==='plan') return planMbps*1e6;
+  const floor=planMbps*1e6*0.1;
+  const m=Math.max(...hist.map(h=>h.rx), floor);
+  return m;
+}
+function effMaxTx(planMbps){
+  if(mode==='plan') return planMbps*1e6;
+  const floor=planMbps*1e6*0.1;
+  return Math.max(...hist.map(h=>h.tx), floor);
+}
+const pct=(v,m)=>Math.max(0,Math.min(1, v/m)); // fraction 0..1 for arc/bar drawing
+const fmt=v=> v>=1e9 ? (v/1e9).toFixed(2)+' Gbps' : v>=1e6 ? (v/1e6).toFixed(1)+' Mbps' : Math.round(v/1e3)+' Kbps';
+let DOWN=PALETTES.current.down, UP=PALETTES.current.up; const DIM='#222';
+
+function arc(cx,cy,r,w,from,to,color,frac){
+  ctx.lineWidth=w*K; ctx.strokeStyle=color; ctx.lineCap='butt';
+  const a0=(from-90)*Math.PI/180, a1=(from+(to-from)*frac-90)*Math.PI/180;
+  ctx.beginPath(); ctx.arc(cx,cy,r,a0,a1); ctx.stroke();
+}
+function ring(cx,cy,r,w){ ctx.lineWidth=w*K; ctx.strokeStyle=DIM; ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.stroke(); }
+function text(str,x,y,size,color,align='center',weight=600){
+  ctx.fillStyle=color; ctx.font=`${weight} ${size*K}px system-ui,sans-serif`;
+  ctx.textAlign=align; ctx.textBaseline='middle'; ctx.fillText(str,x,y);
+}
+function bar(x,y,w,h,frac,color){
+  ctx.fillStyle=DIM; ctx.fillRect(x,y,w*K,h*K);
+  ctx.fillStyle=color; ctx.fillRect(x,y,w*frac*K,h*K);
+}
+// Mirror of src/ui/dashboard.c: arc 236px centred, 18px wide, 3 deg gap.
+// Firmware colours are swapped by name: left/RX uses UPLOAD (purple),
+// right/TX uses DOWNLOAD (cyan). Values share one unit (dominant row).
+function sharedUnit(){ const d=Math.max(rx,tx); return d>=1e9?'Gbps':d>=1e6?'Mbps':'Kbps'; }
+function sharedVal(v){ const u=sharedUnit(); return u==='Gbps'?(v/1e9).toFixed(1):u==='Mbps'?(v/1e6).toFixed(1):Math.round(v/1e3)+''; }
+function draw(){
+  ctx.clearRect(0,0,S,S);
+  if(document.getElementById('pixel').checked){ ctx.imageSmoothingEnabled=false; }
+  const r=(236/2-arcW/2)*K, y0=C;
+  if(layout==='split'){
+    ring(C,C,r,arcW);
+    arc(C,C,r,arcW, 3,177, UP, pct(rx,effMax(plan.down)));   // left semicircle, RX
+    arc(C,C,r,arcW,183,357, DOWN, pct(tx,effMaxTx(plan.up))); // right semicircle, TX
+    text('SPEED',C,C-52*K,smallFont,'#fff');
+    text('⌄',C-64*K,C-16*K,smallFont,UP);  text(sharedVal(rx),C,C-16*K,valFont,UP);
+    text('⌃',C-64*K,C+22*K,smallFont,DOWN); text(sharedVal(tx),C,C+22*K,valFont,DOWN);
+    text(sharedUnit(),C,C+60*K,smallFont,'#fff');
+  } else if(layout==='bars'){
+    ring(C,C,r,arcW);
+    text('SPEED',C,C-88*K,20,'#fff');
+    bar(30,C-52*K,180,16,pct(rx,effMax(plan.down)),UP);
+    text('↓ '+fmt(rx),C,C-26*K,24,UP);
+    bar(30,C+10*K,180,16,pct(tx,effMaxTx(plan.up)),DOWN);
+    text('↑ '+fmt(tx),C,C+36*K,24,DOWN);
+    text('vs '+(mode==='plan'?`plan ${plan.down}/${plan.up} Mbps`:`auto ${effMax(plan.down)/1e6|0}/${effMaxTx(plan.up)/1e6|0} Mbps`),C,C+80*K,14,'#aaa');
+  } else { // plan + peak hold
+    ring(C,C,r,arcW);
+    arc(C,C,r,arcW, 3,177, UP, pct(rx,effMax(plan.down)));
+    arc(C,C,r,arcW,183,357, DOWN, pct(tx,effMaxTx(plan.up)));
+    // peak ticks: small marks at window peak positions
+    ctx.strokeStyle='#fff'; ctx.lineWidth=3;
+    for(const [v,m,a0] of [[peakRx,effMax(plan.down),3],[peakTx,effMaxTx(plan.up),183]]){
+      const a=(a0+(v/m*174)-90)*Math.PI/180;
+      ctx.beginPath(); ctx.moveTo(C+Math.cos(a)*(r-arcW*K/2-8), C+Math.sin(a)*(r-arcW*K/2-8));
+      ctx.lineTo(C+Math.cos(a)*(r+arcW*K/2+8), C+Math.sin(a)*(r+arcW*K/2+8)); ctx.stroke();
+    }
+    text('SPEED',C,C-52*K,20,'#fff');
+    text('⌄',C-64*K,C-16*K,20,UP);  text(sharedVal(rx),C,C-16*K,36,UP);
+    text('⌃',C-64*K,C+22*K,20,DOWN); text(sharedVal(tx),C,C+22*K,36,DOWN);
+    text(`peak ${fmt(peakRx)} / ${fmt(peakTx)}`,C,C+60*K,smallFont,'#fff');
+  }
+  document.getElementById('readout').textContent =
+    `rx ${fmt(rx)}  (${(pct(rx,effMax(plan.down))*100).toFixed(0)}% of ${mode==='plan'?'plan':'auto max'})\n`+
+    `tx ${fmt(tx)}  (${(pct(tx,effMaxTx(plan.up))*100).toFixed(0)}% of ${mode==='plan'?'plan':'auto max'})\n`+
+    `eff max ${effMax(plan.down)/1e6|0} / ${effMaxTx(plan.up)/1e6|0} Mbps   window ${winSec}s`;
+}
+document.querySelectorAll('[data-layout]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-layout]').forEach(x=>x.classList.remove('on')); b.classList.add('on'); layout=b.dataset.layout;});
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-mode]').forEach(x=>x.classList.remove('on')); b.classList.add('on'); mode=b.dataset.mode;});
+document.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('[data-sc]').forEach(x=>x.classList.remove('on')); b.classList.add('on'); scene=b.dataset.sc;});
+document.getElementById('down').oninput=e=>{plan.down=+e.target.value; document.getElementById('oDown').textContent=plan.down;};
+document.getElementById('up').oninput=e=>{plan.up=+e.target.value; document.getElementById('oUp').textContent=plan.up;};
+document.getElementById('win').oninput=e=>{winSec=+e.target.value; document.getElementById('oWin').textContent=winSec;};
+document.getElementById('width').oninput=e=>{arcW=+e.target.value; document.getElementById('oWidth').textContent=arcW;};
+document.getElementById('valFont').oninput=e=>{valFont=+e.target.value; document.getElementById('oValFont').textContent=valFont;};
+document.getElementById('smallFont').oninput=e=>{smallFont=+e.target.value; document.getElementById('oSmallFont').textContent=smallFont;};
+document.querySelectorAll('[data-pal]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-pal]').forEach(x=>x.classList.remove('on')); b.classList.add('on'); palette=b.dataset.pal; DOWN=PALETTES[palette].down; UP=PALETTES[palette].up; draw();});
+document.getElementById('pause').onclick=()=>{paused=!paused;};
+setInterval(()=>{ if(!paused){ step(); draw(); } }, 100);
+step(); draw();
+</script></body></html>

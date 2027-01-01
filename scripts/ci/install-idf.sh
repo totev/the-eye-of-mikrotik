@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Install ESP-IDF (upstream, pinned) for CI. No credentials are used:
+# the component registry is public and `idf.py build` uses
+# sdkconfig.defaults only (call check-credential-free.sh first).
+# Writes IDF_* paths to $GITHUB_ENV when running under Actions;
+# otherwise prints them for eval.
+set -euo pipefail
+IDF_VERSION="${IDF_VERSION:-v6.1.1}"
+IDF_ROOT="${IDF_ROOT:-$HOME/esp-idf}"
+IDF_DIR="${IDF_DIR:-$IDF_ROOT/${IDF_VERSION}}"
+
+if [[ ! -d "$IDF_DIR/tools" ]]; then
+  git clone --depth 1 --branch "$IDF_VERSION" --recursive \
+    https://github.com/espressif/esp-idf.git "$IDF_DIR"
+  # Upstream v6.1.1: install.sh takes a positional target, not --target.
+  "$IDF_DIR/install.sh" esp32c6
+fi
+
+# Resolve Python AFTER activating the environment, so the venv
+# interpreter wins over any system Python on PATH.
+. "$IDF_DIR/export.sh" >/dev/null 2>&1
+IDF_PYTHON="$(command -v python || true)"
+if [[ -z "$IDF_PYTHON" && -n "${VIRTUAL_ENV:-}" && -x "$VIRTUAL_ENV/bin/python" ]]; then
+  IDF_PYTHON="$VIRTUAL_ENV/bin/python"
+fi
+[[ -n "$IDF_PYTHON" ]] || { echo "install-idf: no Python found after export.sh" >&2; exit 1; }
+
+if [[ -n "${GITHUB_ENV:-}" ]]; then
+  {
+    echo "IDF_VERSION=$IDF_VERSION"
+    echo "IDF_PATH=$IDF_DIR"
+    echo "IDF_ACTIVATE=$IDF_DIR/export.sh"
+    echo "IDF_PYTHON=$IDF_PYTHON"
+    echo "IDF_CCACHE_ENABLE=0"
+  } >> "$GITHUB_ENV"
+else
+  echo "IDF_VERSION=$IDF_VERSION IDF_PATH=$IDF_DIR IDF_ACTIVATE=$IDF_DIR/export.sh IDF_PYTHON=$IDF_PYTHON IDF_CCACHE_ENABLE=0"
+fi

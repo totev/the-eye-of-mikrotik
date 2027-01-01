@@ -1,0 +1,10 @@
+---
+# Semantic checks on top of clang-format. Run after `idf.py build`
+# (needs build/compile_commands.json) via `make lint`.
+Checks: '-*,bugprone-*,clang-analyzer-*,modernize-use-nullptr,performance-*,misc-unused-parameters,-bugprone-not-null-terminated-result,-bugprone-reserved-identifier'
+WarningsAsErrors: ''
+CheckOptions:
+  - key: bugprone-easily-swappable-parameters
+    value: '0'
+HeaderFilterRegex: '^(src|include)/'
+---

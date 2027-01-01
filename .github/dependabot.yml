@@ -1,0 +1,11 @@
+version: 2
+updates:
+  # Only ecosystem present in this repo: GitHub Actions. ESP-IDF
+  # components (main/idf_component.yml, dependencies.lock) have no
+  # Dependabot ecosystem; keep them pinned in that manifest.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    reviewers: []
