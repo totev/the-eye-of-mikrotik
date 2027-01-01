@@ -12,9 +12,13 @@ IDF_DIR="${IDF_DIR:-$IDF_ROOT/${IDF_VERSION}}"
 if [[ ! -d "$IDF_DIR/tools" ]]; then
   git clone --depth 1 --branch "$IDF_VERSION" --recursive \
     https://github.com/espressif/esp-idf.git "$IDF_DIR"
-  # Upstream v6.1.1: install.sh takes a positional target, not --target.
-  "$IDF_DIR/install.sh" esp32c6
 fi
+# Always run install.sh: the ~/esp-idf cache does not include the
+# Python venv under ~/.espressif, so a cache hit otherwise leaves
+# export.sh with no venv and idf.py runs under system Python.
+# install.sh is idempotent and skips work that is already done.
+# Upstream v6.1.1: install.sh takes a positional target, not --target.
+"$IDF_DIR/install.sh" esp32c6
 
 # Resolve Python AFTER activating the environment, so the venv
 # interpreter wins over any system Python on PATH. A cache hit can
