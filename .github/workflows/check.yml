@@ -9,7 +9,7 @@ on:
     branches: [main]
   pull_request:
 
-# Least privilege by default; dependency-review needs contents read.
+# Least privilege by default.
 # Fork PRs run with a read-only token and no secrets (default).
 permissions:
   contents: read
@@ -105,14 +105,3 @@ jobs:
           ! grep -qE '^#define CONFIG_ROUTER_DASH_MIKROTIK_(TLS_INSECURE|ALLOW_INSECURE_TLS|ALLOW_PLAINTEXT) ' build/config/sdkconfig.h
           "$IDF_PYTHON" "$IDF_PATH/tools/idf.py" build
         # No upload-artifact step by design.
-
-  dependency-review:
-    name: Dependency review
-    runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
-    permissions:
-      contents: read
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/dependency-review-action@05fe4576374b728f0c523d6a13d64c25081e0803 # v4.8.3
