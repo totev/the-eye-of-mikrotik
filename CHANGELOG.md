@@ -3,7 +3,17 @@
 All notable changes to this project will be documented in this file.
 
 The format is based on "Keep a Changelog", and this project uses
-Semantic Versioning. **No version has been released yet.**
+Semantic Versioning. The first release, `v0.1.0`, is a demo-video
+release only — it contains no firmware binary.
+
+## [0.1.0] - 2027-01-01
+
+Demo-video release only — no firmware binary.
+
+### Added
+
+- Hardware photo (`docs/images/photo.jpg`) and demo video
+  (`demo.webm`, 25 s, 720p, hosted as a Release asset).
 
 ## [Unreleased]
 
@@ -19,24 +29,24 @@ Semantic Versioning. **No version has been released yet.**
   simulator build, format/lint, and an ESP32-C6 firmware build.
   See [docs/releasing.md](docs/releasing.md).
 
-### Provisional next version
-
-- `v0.1.0` is provisional only. It is **not** released, tagged, or
-  published. Do not cite `v0.1.0` as an available download.
-
 ### Hardware
 
 - Target: ESP32-C6, including ESP32-C6-WROOM-1/1U style modules
   (flash only, no external PSRAM, per `sdkconfig.defaults`).
-- Hardware support is **unverified**. No hardware test result is
-  recorded in this repository. Do not claim that the firmware has
-  run on real hardware.
+- One hardware demonstration is recorded: author-supplied photo
+  and video (`docs/images/photo.jpg`, Release asset `demo.webm`)
+  showing the firmware on a breadboard ESP32-C6 + GC9A01 rig with
+  throughput matching a phone speedtest. No firmware version,
+  RouterOS version, or test log was recorded, and no systematic
+  hardware test was performed. Do not claim broader hardware
+  support than that demonstration.
 
 ### Current limitations
 
-- No published firmware binary or signed release.
-- No verified hardware smoke test, display test, or on-device
-  MikroTik connection.
+- No published firmware binary or signed release (`v0.1.0` ships
+  the demo video only).
+- No systematic hardware smoke test, display test, or on-device
+  MikroTik connection test; see the single demonstration above.
 - No user guide, installation guide, or verified recovery procedure.
 - Hosted checks must be re-run and confirmed by a maintainer; this
   file does not state that they passed.

@@ -18,10 +18,13 @@ Live data comes from a persistent RouterOS **binary API-SSL stream**
 
 *Demo video (25 s, 720p, [download](https://github.com/totev/the-eye-of-mikrotik/releases/download/v0.1.0/demo.webm)): usage and display in operation. Hosted as a Release asset, not tracked in Git; compressed from the original 1080p60 recording.*
 
-> **Status — unverified.** No hardware test results are included in
-> this documentation set. The pinout, defaults, and commands below
-> were checked against the source in this repository only. Treat
-> every hardware statement as *configured default*, not *tested*.
+> **Status — one hardware demonstration.** The photo and video
+> above show the firmware running on an ESP32-C6 breadboard rig
+> with a GC9A01 display, with throughput matching a phone
+> speedtest. That is a single author-supplied demonstration — no
+> firmware version, RouterOS version, or test log is recorded for
+> it, and no systematic hardware test has been performed. Treat
+> other hardware statements as *configured default*, not *tested*.
 
 > **Independent project.** This is an independent, unofficial
 > project. It is not affiliated with, endorsed by, or supported by
@@ -80,13 +83,15 @@ make flash      # build + flash (auto-detected USB port)
 
 ## Limitations
 
-- No touch support, no on-device settings UI. The dashboard image
-  above is a simulator render with synthetic data, not hardware.
+- No touch support, no on-device settings UI. The first image
+  above is a simulator render with synthetic data; the photo and
+  video are the single hardware demonstration described above.
 - ESP32-C6-WROOM-1/1U modules are flash-only (no external PSRAM)
   per `sdkconfig.defaults`; a larger display would need a different
   MCU, which is not supported by this code.
-- Tested versions: **none recorded in this repository.** Pinned /
-  required versions are listed in
+- Tested versions: none recorded for the hardware demonstration
+  (no firmware or RouterOS version was logged). Pinned / required
+  versions are listed in
   [docs/installation.md](docs/installation.md) and must be
   re-verified before relying on them.
 

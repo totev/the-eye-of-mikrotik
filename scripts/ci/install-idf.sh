@@ -17,8 +17,29 @@ if [[ ! -d "$IDF_DIR/tools" ]]; then
 fi
 
 # Resolve Python AFTER activating the environment, so the venv
-# interpreter wins over any system Python on PATH.
-. "$IDF_DIR/export.sh" >/dev/null 2>&1
+# interpreter wins over any system Python on PATH. A cache hit can
+# restore a tree whose export.sh fails (partial/stale cache); under
+# `set -e` sourcing it silently killed the job, so capture the
+# failure, repair with install.sh, and retry once.
+activate_idf() {
+  set +e
+  . "$IDF_DIR/export.sh" >"$tmp_export_log" 2>&1
+  local rc=$?
+  set -e
+  if [[ $rc -ne 0 ]]; then
+    echo "install-idf: export.sh failed (exit $rc), retrying after install.sh" >&2
+    cat "$tmp_export_log" >&2
+    "$IDF_DIR/install.sh" esp32c6
+    set +e
+    . "$IDF_DIR/export.sh" >"$tmp_export_log" 2>&1
+    rc=$?
+    set -e
+    if [[ $rc -ne 0 ]]; then cat "$tmp_export_log" >&2; return $rc; fi
+  fi
+}
+tmp_export_log="$(mktemp)"
+trap 'rm -f "$tmp_export_log"' EXIT
+activate_idf
 IDF_PYTHON="$(command -v python || true)"
 if [[ -z "$IDF_PYTHON" && -n "${VIRTUAL_ENV:-}" && -x "$VIRTUAL_ENV/bin/python" ]]; then
   IDF_PYTHON="$VIRTUAL_ENV/bin/python"
