@@ -83,18 +83,26 @@ esp_err_t router_dash_settings_load(router_dash_settings_t *settings) {
 
   nvs_handle_t handle = 0;
   esp_err_t err = nvs_open(SETTINGS_NAMESPACE, NVS_READONLY, &handle);
-  if (err != ESP_OK) {
-    ESP_LOGW(TAG, "no stored settings (%s); seeding from Kconfig", esp_err_to_name(err));
+  if (err == ESP_ERR_NVS_NOT_FOUND) {
+    /* Genuinely absent namespace: seed from Kconfig. */
+    ESP_LOGW(TAG, "no stored settings; seeding from Kconfig");
     return router_dash_settings_save(settings);
+  }
+  if (err != ESP_OK) {
+    /* Storage exists but cannot be opened: leave it untouched. */
+    ESP_LOGE(TAG, "cannot open stored settings (%s); leaving NVS untouched", esp_err_to_name(err));
+    return err;
   }
 
   uint32_t version = 0;
   if (nvs_get_u32(handle, KEY_VERSION, &version) != ESP_OK ||
       (version != SETTINGS_VERSION && version != SETTINGS_VERSION - 1U)) {
     nvs_close(handle);
-    ESP_LOGW(TAG, "stored settings missing or version %lu unsupported; re-seeding",
+    /* Unknown or unreadable version: never clobber stored settings with
+     * a (possibly blank) Kconfig seed. */
+    ESP_LOGE(TAG, "stored settings version %lu unsupported or unreadable; leaving NVS untouched",
              (unsigned long)version);
-    return router_dash_settings_save(settings);
+    return ESP_ERR_NOT_SUPPORTED;
   }
   const bool migrate = version == SETTINGS_VERSION - 1U;
 
@@ -152,8 +160,9 @@ esp_err_t router_dash_settings_save(const router_dash_settings_t *settings) {
     return err;
   }
 
-  err = nvs_set_u32(handle, KEY_VERSION, SETTINGS_VERSION);
-  err = err == ESP_OK ? nvs_set_str(handle, KEY_SSID, settings->ssid) : err;
+  /* Write the version marker last: a failed write must not leave
+   * partial settings labelled as the current version. */
+  err = nvs_set_str(handle, KEY_SSID, settings->ssid);
   err = err == ESP_OK ? nvs_set_str(handle, KEY_WIFI_PASSWORD, settings->wifi_password) : err;
   err = err == ESP_OK ? nvs_set_str(handle, KEY_MIKROTIK_HOST, settings->mikrotik_host) : err;
   err =
@@ -172,6 +181,7 @@ esp_err_t router_dash_settings_save(const router_dash_settings_t *settings) {
             : err;
   err = err == ESP_OK ? nvs_set_u32(handle, KEY_API_PORT, settings->api_port) : err;
   err = err == ESP_OK ? nvs_set_u32(handle, KEY_TIMEOUT_MS, settings->timeout_ms) : err;
+  err = err == ESP_OK ? nvs_set_u32(handle, KEY_VERSION, SETTINGS_VERSION) : err;
   if (err == ESP_OK) {
     err = nvs_commit(handle);
   }

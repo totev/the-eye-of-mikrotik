@@ -38,6 +38,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y cmake gcc
       - name: Run tests
         run: make test
+      - name: Preflight gate fixture tests
+        run: python3 scripts/ci/test-preflight.py
 
   sim:
     name: Simulator build + headless render
@@ -117,3 +119,66 @@ jobs:
           ! grep -qE '^#define CONFIG_ROUTER_DASH_MIKROTIK_(TLS_INSECURE|ALLOW_INSECURE_TLS|ALLOW_PLAINTEXT) ' build/config/sdkconfig.h
           "$IDF_PYTHON" "$IDF_PATH/tools/idf.py" build
         # No upload-artifact step by design.
+
+  credentialed-build-regression:
+    # Regression test for the incident where `idf.py reconfigure`
+    # reset default-marked credentials to "" and a missing CA made
+    # the build embed an empty placeholder. Uses dummy values only,
+    # in an isolated checkout; nothing is flashed or uploaded.
+    name: Credentialed build survives reconfigure (dummy values)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Cache ESP-IDF install
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/esp-idf
+          key: esp-idf-${{ runner.os }}-v6.1.1-esp32c6-${{ hashFiles('scripts/ci/install-idf.sh') }}
+      - name: Install ESP-IDF v6.1.1
+        run: ./scripts/ci/install-idf.sh
+      - name: Build with dummy credentials and dummy CA, twice
+        run: |
+          set +e; . "$IDF_ACTIVATE" >/tmp/idf-export.log 2>&1; rc=$?; set -e
+          if [[ $rc -ne 0 ]]; then
+            echo "export.sh failed (exit $rc), reinstalling and retrying" >&2; cat /tmp/idf-export.log >&2
+            "$IDF_PATH/install.sh" esp32c6
+            set +e; . "$IDF_ACTIVATE" >/tmp/idf-export.log 2>&1; rc=$?; set -e
+            [[ $rc -eq 0 ]] || { cat /tmp/idf-export.log >&2; exit $rc; }
+          fi
+          IDF_PYTHON=$(command -v python)
+          "$IDF_PYTHON" "$IDF_PATH/tools/idf.py" set-target esp32c6
+          mkdir -p certs
+          openssl req -x509 -newkey rsa:2048 -keyout /dev/null -out certs/local_ca.pem -days 2 -nodes \
+            -subj "/CN=fixture.lan" -addext "subjectAltName=IP:192.168.99.1,DNS:fixture.lan"
+          # Patch sdkconfig as explicit user values (never print them).
+          "$IDF_PYTHON" - <<'PY'
+          import re
+          vals = {
+              "CONFIG_ROUTER_DASH_WIFI_SSID": "FixtureSSID",
+              "CONFIG_ROUTER_DASH_WIFI_PASSWORD": "fixture-wifi-pass",
+              "CONFIG_ROUTER_DASH_MIKROTIK_HOST": "192.168.99.1",
+              "CONFIG_ROUTER_DASH_MIKROTIK_USERNAME": "fixture-user",
+              "CONFIG_ROUTER_DASH_MIKROTIK_PASSWORD": "fixture-mt-pass",
+              "CONFIG_ROUTER_DASH_MIKROTIK_INTERFACE": "ether1",
+          }
+          lines = open("sdkconfig").read().splitlines()
+          out = []
+          for line in lines:
+              for k, v in vals.items():
+                  if line.startswith(k + "="):
+                      line = f'{k}="{v}"'
+              out.append(line)
+          open("sdkconfig", "w").write("\n".join(out) + "\n")
+          PY
+          "$IDF_PYTHON" "$IDF_PATH/tools/idf.py" build
+          grep -qx '#define CONFIG_ROUTER_DASH_WIFI_SSID "FixtureSSID"' build/config/sdkconfig.h
+          grep -qx '#define CONFIG_ROUTER_DASH_MIKROTIK_HOST "192.168.99.1"' build/config/sdkconfig.h
+          cmp certs/local_ca.pem build/embedded_ca.pem
+          python3 scripts/preflight_flash.py
+          # Second pass: reconfigure + rebuild must not reset values or stale the CA.
+          "$IDF_PYTHON" "$IDF_PATH/tools/idf.py" reconfigure
+          "$IDF_PYTHON" "$IDF_PATH/tools/idf.py" build
+          grep -qx '#define CONFIG_ROUTER_DASH_WIFI_SSID "FixtureSSID"' build/config/sdkconfig.h
+          grep -qx '#define CONFIG_ROUTER_DASH_MIKROTIK_HOST "192.168.99.1"' build/config/sdkconfig.h
+          cmp certs/local_ca.pem build/embedded_ca.pem
+          python3 scripts/preflight_flash.py

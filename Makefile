@@ -51,6 +51,7 @@ build:
 
 flash: build
 	@test -n "$(PORT)" || { echo "No serial port found. Plug in the board or run: make flash PORT=/dev/cu.usbmodemXXXX"; exit 1; }
+	python3 scripts/preflight_flash.py
 	$(IDF) -p $(PORT) flash
 
 monitor:
@@ -99,7 +100,7 @@ sim-clean:
 
 help:
 	@echo "make build         build firmware (ESP32-C6)"
-	@echo "make flash         build and flash to the auto-detected USB port"
+	@echo "make flash         build, preflight-check credentials/CA, flash to the auto-detected USB port"
 	@echo "make monitor       open serial monitor on the auto-detected USB port"
 	@echo "make flash-monitor build, flash, then open the monitor"
 	@echo "make menuconfig    edit sdkconfig"
