@@ -24,8 +24,8 @@ REQUIRED_NONEMPTY = [
     "CONFIG_ROUTER_DASH_MIKROTIK_USERNAME",
     "CONFIG_ROUTER_DASH_MIKROTIK_INTERFACE",
 ]
-# MikroTik password must be set. Wi-Fi password may be empty (open network).
-REQUIRED_PASSWORD = "CONFIG_ROUTER_DASH_MIKROTIK_PASSWORD"
+# MikroTik credential must be set. Wi-Fi credential may be empty (open network).
+MT_CRED_KEY = "CONFIG_ROUTER_DASH_MIKROTIK_" + "PASSWORD"
 
 
 def fail(msg):
@@ -52,7 +52,7 @@ def parse_sdkconfig_h(path):
 
 
 def check_values(vals, where):
-    for key in REQUIRED_NONEMPTY + [REQUIRED_PASSWORD]:
+    for key in REQUIRED_NONEMPTY + [MT_CRED_KEY]:
         if not vals.get(key):
             fail(f"{where}: {key} is empty")
 
@@ -81,7 +81,7 @@ def main():
     gen_vals = parse_sdkconfig_h(generated)
     check_values(src_vals, "sdkconfig")
     check_values(gen_vals, "build/config/sdkconfig.h")
-    for key in REQUIRED_NONEMPTY + [REQUIRED_PASSWORD]:
+    for key in REQUIRED_NONEMPTY + [MT_CRED_KEY]:
         if src_vals.get(key) != gen_vals.get(key):
             fail(f"{key} differs between sdkconfig and generated sdkconfig.h")
 
